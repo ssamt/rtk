@@ -28,17 +28,13 @@
        part of the same link but reads as text, so it stays unmarked. */
     .index-list a.chapter-label:hover { text-decoration: none; }
     .index-list a.chapter-label:hover .index-n { text-decoration: underline; }
+    /* Flex so the label is only as wide as its text, and the empty space
+       to its right is not part of the link. */
     .index-list li {
       padding: 0.55rem 0;
       border-bottom: 1px dotted var(--border);
       display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 1rem;
     }
-    .progress { font-size: 0.85rem; color: var(--muted); }
-    .progress.done { color: var(--done); }
-    .progress.in-progress { color: var(--in-progress); }
 
     /* ---- chapter page ---- */
     .chapter-nav {
@@ -142,8 +138,7 @@
       line-height: 1;
     }
     /* ---- territory still ---- */
-    /* Same overlay as the map, but the box shrinks to fit one image: the
-       still of who held what, chosen per chapter (mapYear in the data). */
+    /* The territory overlay shrinks to fit the chapter's chosen still. */
     .icon-button[hidden] { display: none; }
     .map-overlay.still-overlay {
       display: flex;
@@ -308,6 +303,17 @@
     }
     .detail-text { margin: 0; }
     .annotation-name { font-weight: bold; margin-bottom: 0.3rem; color: var(--fg); font-variant: normal; letter-spacing: normal; font-size: 1rem; }
+    .annotation-chinese-name {
+      margin-inline-start: 0.15em;
+      color: #666;
+      font-size: 0.875em;
+      font-weight: normal;
+      white-space: nowrap;
+      /* Any click selects the whole name. A double-click would otherwise
+         go by the browser's Chinese word breaker, which can split a name. */
+      -webkit-user-select: all;
+      user-select: all;
+    }
     .annotation-line { margin: 0; }
     .annotation-line + .annotation-line { margin-top: 0.4rem; }
 
@@ -437,11 +443,11 @@
     </button>
     <div class="popup-panel" id="download-panel" hidden>
       <div class="settings-row">
-        <a href="data/book.txt" download="romance-of-the-three-kingdoms.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book.txt">, 536 KB</span>)</a>
+        <a href="data/book.txt" download="romance-of-the-three-kingdoms.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book.txt">, 780 KB</span>)</a>
         <div class="settings-note">Main text only.</div>
       </div>
       <div class="settings-row">
-        <a href="data/book.html" download="romance-of-the-three-kingdoms.html">Standalone page (.html<span class="dl-size" data-size-of="data/book.html">, 1007 KB</span>)</a>
+        <a href="data/book.html" download="romance-of-the-three-kingdoms.html">Standalone page (.html<span class="dl-size" data-size-of="data/book.html">, 1.6 MB</span>)</a>
         <div class="settings-note">Main text with annotations.</div>
       </div>
     </div>
@@ -581,9 +587,9 @@ const app = document.getElementById('app');
 function escapeHtml(s) {
   return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
-// Strip [display](id) tags down to plain display text.
 function stripTags(text) {
-  return text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  const withoutFootnotes = text.replace(/ ?\[\*\]\([^)]+\)/g, '');
+  return withoutFootnotes.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 }
 
 // The map exists only where its icon does: the standalone build strips it.
@@ -713,16 +719,8 @@ function titleHalves(title) {
   return title.split('\n').map(s => s.trim()).filter(Boolean);
 }
 
-function chapterStatus(c) {
-  const total = c.paragraphs;
-  if (c.translated === 0) return ['', 'untranslated'];
-  if (c.translated === total) return ['done', 'complete'];
-  return ['in-progress', 'in progress'];
-}
-
 function renderIndex() {
   const list = state.main.chapters.map(c => {
-    const [cls, label] = chapterStatus(c);
     const halves = (settings.showTitles && c.title) ? titleHalves(c.title) : [];
     const inner = `<span class="index-n">Chapter ${c.n}</span>`
       + (halves.length
@@ -731,10 +729,7 @@ function renderIndex() {
     const chapterLabel = c.translated === 0
       ? `<span class="chapter-label untranslated">${inner}</span>`
       : `<a class="chapter-label" href="?ch=${c.n}">${inner}</a>`;
-    return `<li>
-      ${chapterLabel}
-      <span class="progress ${cls}">${label}</span>
-    </li>`;
+    return `<li>${chapterLabel}</li>`;
   }).join('');
   app.innerHTML = `<ul class="index-list">${list}</ul>`;
 }
@@ -753,10 +748,13 @@ function renderExplanation() {
     positionExplanation();
     return;
   }
+  const chineseName = ann.chineseName
+    ? ` <span class="annotation-chinese-name" lang="zh-Hant">${escapeHtml(ann.chineseName)}</span>`
+    : '';
   panel.innerHTML = `
     <div class="detail-section">
       <div class="detail-label">
-        <span class="annotation-name">${escapeHtml(ann.name)}</span>
+        <span class="annotation-name">${escapeHtml(ann.name)}${chineseName}</span>
         <button type="button" class="close-panel" data-close-panel="explanation" aria-label="Close annotation panel" title="Close">&times;</button>
       </div>
       ${ann.description.split('\n').filter(line => line.trim() !== '' && (MAP_ENABLED || !MAP_LINE.test(line))).map(line => `<p class="detail-text annotation-line${MAP_LINE.test(line) ? ' map-line' : ''}">${renderTagged(line)}</p>`).join('')}
@@ -805,7 +803,8 @@ function resolveAnnotation(id, para) {
     if (v.from <= p) chosen = v;
     else break;
   }
-  return { name: chosen.name || ann.name, description: chosen.description };
+  const heading = chosen.name ? chosen : ann;
+  return { name: heading.name, chineseName: heading.chineseName, description: chosen.description };
 }
 
 function showAnnotation(id, para, anchor) {
@@ -814,7 +813,8 @@ function showAnnotation(id, para, anchor) {
   if (state.annotationId === id) {
     const current = resolveAnnotation(id, state.annotationPara);
     const next = resolveAnnotation(id, para);
-    if (current && next && current.description === next.description) {
+    if (current && next && current.name === next.name &&
+        current.chineseName === next.chineseName && current.description === next.description) {
       closeExplanation();
       return;
     }
@@ -885,19 +885,21 @@ function renderChapter() {
   syncTerritoryButton();
 }
 
-// The year of the territory still attached to the open chapter, if any. The
-// stills are separate files, so the standalone book has none.
-function territoryYear() {
-  if (STANDALONE || !state.chapter || !state.chapterData) return null;
-  return state.chapterData.mapYear || null;
+// Territory stills are separate files, available in the online reader.
+function territoryMap() {
+  if (STANDALONE || !state.chapter || !state.chapterData?.mapImage) return null;
+  return {
+    filename: state.chapterData.mapImage,
+    title: `Chapter ${state.chapter}`,
+  };
 }
 
 function syncTerritoryButton() {
   const button = document.getElementById('territory-toggle');
-  const year = territoryYear();
-  button.hidden = !year;
-  if (year) {
-    button.title = `Territories, ${year}`;
+  const map = territoryMap();
+  button.hidden = !map;
+  if (map) {
+    button.title = map.title;
     button.setAttribute('aria-label', button.title);
   }
 }
@@ -1109,12 +1111,12 @@ window.addEventListener('resize', positionExplanation);
   };
 
   toggle.addEventListener('click', () => {
-    const year = territoryYear();
-    if (!year) return;
+    const map = territoryMap();
+    if (!map) return;
     if (!overlay) build();
     const img = overlay.querySelector('img');
-    img.src = `images/maps/territory_timelapse/stills/${year}.webp`;
-    img.alt = `Map of who held what in ${year}`;
+    img.src = `images/maps/territory_timelapse/stills/${map.filename}`;
+    img.alt = map.title;
     overlay.hidden = false;
     overlay.querySelector('.map-overlay-close').focus();
   });

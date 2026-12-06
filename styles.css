@@ -7,8 +7,6 @@
   --border: #d8d2c4;
   --accent: #6a4d2a;
   --link: #8a3a2a;
-  --done: #4a7a3a;
-  --in-progress: #b8860b;
   --highlight: #f0e7d2;
 }
 * { box-sizing: border-box; }
