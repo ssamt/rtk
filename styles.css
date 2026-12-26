@@ -45,3 +45,18 @@ header {
 }
 header h1 { margin: 0; font-size: 1.4rem; font-weight: normal; }
 header h1 a { color: var(--fg); }
+
+/* Shared gestures for the searchable map and the chapter atlas. */
+.map-stage { position: relative; cursor: grab; }
+.map-stage.grabbing { cursor: grabbing; }
+.map-stage img {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.map-stage img.zooming { will-change: transform; }

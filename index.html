@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Romance of the Three Kingdoms — Translation</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
   <style>
     /* ---- index page ---- */
     .index-list { list-style: none; padding: 0; max-width: 960px; margin: 0 auto; }
@@ -137,26 +137,34 @@
       font-size: 1.3rem;
       line-height: 1;
     }
-    /* ---- territory still ---- */
-    /* The territory overlay shrinks to fit the chapter's chosen still. */
+    /* ---- chapter atlas ---- */
     .icon-button[hidden] { display: none; }
-    .map-overlay.still-overlay {
+    .map-overlay.territory-overlay {
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .still-overlay .map-overlay-box { width: auto; height: auto; }
-    .still-overlay img {
-      display: block;
-      max-width: calc(100vw - 4rem);
-      max-height: calc(100vh - 6.5rem);
+    .territory-overlay .map-overlay-box { width: auto; height: auto; }
+    .territory-viewport {
+      width: min(2304px, 100vw - 4rem, (100vh - 6.5rem) * 4 / 3);
+      aspect-ratio: 4 / 3;
+      overflow: clip;
+      user-select: none;
     }
-    .still-caption {
+    .territory-viewport img {
+      width: 100%;
+      height: 100%;
+    }
+    .territory-caption {
       display: flex;
-      justify-content: flex-end;
-      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.15rem 1rem;
+      width: 0;
+      min-width: 100%;
       padding: 0.3rem 0.8rem;
       font-size: 0.85rem;
+      line-height: 1.3;
       color: var(--muted);
       background: var(--bg);
       border-top: 1px solid var(--border);
@@ -443,11 +451,11 @@
     </button>
     <div class="popup-panel" id="download-panel" hidden>
       <div class="settings-row">
-        <a href="data/book.txt" download="romance-of-the-three-kingdoms.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book.txt">, 780 KB</span>)</a>
+        <a href="data/book.txt" download="romance-of-the-three-kingdoms.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book.txt">, 1023 KB</span>)</a>
         <div class="settings-note">Main text only.</div>
       </div>
       <div class="settings-row">
-        <a href="data/book.html" download="romance-of-the-three-kingdoms.html">Standalone page (.html<span class="dl-size" data-size-of="data/book.html">, 1.6 MB</span>)</a>
+        <a href="data/book.html" download="romance-of-the-three-kingdoms.html">Standalone page (.html<span class="dl-size" data-size-of="data/book.html">, 2.1 MB</span>)</a>
         <div class="settings-note">Main text with annotations.</div>
       </div>
     </div>
@@ -552,6 +560,7 @@
 
 <main id="app">Loading…</main>
 
+<script src="map-controls.js?v=2"></script>
 <script>
 // In the standalone HTML build, all data is embedded as window.BOOK_DATA
 // and the page works offline. On the live site, BOOK_DATA is undefined and
@@ -885,12 +894,12 @@ function renderChapter() {
   syncTerritoryButton();
 }
 
-// Territory stills are separate files, available in the online reader.
+// Shared atlas images describe the opening of the chapter being read.
 function territoryMap() {
   if (STANDALONE || !state.chapter || !state.chapterData?.mapImage) return null;
   return {
     filename: state.chapterData.mapImage,
-    title: `Chapter ${state.chapter}`,
+    title: `Territories at the opening of Chapter ${state.chapter}`,
   };
 }
 
@@ -1075,48 +1084,53 @@ window.addEventListener('resize', positionExplanation);
   });
 })();
 
-// Territory still: one image of who held what, for the open chapter. Built
-// and fetched on the first click, like the map.
+// Fetch the chapter atlas image only when the reader opens it.
 (() => {
   const toggle = document.getElementById('territory-toggle');
-  const SOURCE = 'https://commons.wikimedia.org/wiki/File:Topographical_3K_gif.gif';
   let overlay = null;
+  let controls;
 
   const close = () => {
     if (!overlay || overlay.hidden) return;
+    controls.stop();
     overlay.hidden = true;
     toggle.focus();
   };
 
-  const build = () => {
+  const build = (map) => {
     overlay = document.createElement('div');
-    overlay.className = 'map-overlay still-overlay';
+    overlay.className = 'map-overlay territory-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Territories');
     overlay.innerHTML = `
       <div class="map-overlay-box">
-        <img alt="">
-        <div class="still-caption">
-          <a class="external" href="${SOURCE}" target="_blank" rel="noopener noreferrer">Map source</a>
+        <div class="map-stage territory-viewport" title="Scroll to zoom, drag to pan">
+          <img alt="" draggable="false">
+        </div>
+        <div class="territory-caption">
+          <a class="external" href="https://commons.wikimedia.org/wiki/File:Jian%27an_Commanderies.svg" target="_blank" rel="noopener noreferrer">Base map</a>
+          <a class="external" href="https://commons.wikimedia.org/wiki/File:Topographical_3K_gif.gif" target="_blank" rel="noopener noreferrer">Territory reference</a>
         </div>
         <button type="button" class="icon-button map-overlay-close"
                 aria-label="Close" title="Close">&times;</button>
       </div>`;
     overlay.querySelector('.map-overlay-close').addEventListener('click', close);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-    // Nothing in here scrolls, so a wheel must not move the text underneath.
+    // Wheel events on the caption and backdrop must not scroll the chapter.
     overlay.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+    const stage = overlay.querySelector('.map-stage');
+    const img = stage.querySelector('img');
+    img.src = `images/maps/territory_timelapse/atlas/${map.filename}`;
+    img.alt = map.title;
     document.body.appendChild(overlay);
+    controls = enableMapControls(stage);
   };
 
   toggle.addEventListener('click', () => {
     const map = territoryMap();
     if (!map) return;
-    if (!overlay) build();
-    const img = overlay.querySelector('img');
-    img.src = `images/maps/territory_timelapse/stills/${map.filename}`;
-    img.alt = map.title;
+    if (!overlay) build(map);
     overlay.hidden = false;
     overlay.querySelector('.map-overlay-close').focus();
   });
