@@ -137,6 +137,11 @@ header h1 a { color: var(--fg); }
       gap: 0.4rem;
     }
     .popup-host { position: relative; }
+    @media (max-width: 32rem) {
+      /* Leave a row for the fixed toolbar when it would cover the title. */
+      header { padding-top: 2.2rem; }
+      header h1 { text-wrap: balance; }
+    }
     .contact-host {
       position: fixed;
       right: 1rem;
@@ -293,8 +298,14 @@ header h1 a { color: var(--fg); }
     .copy-button svg { width: 0.78rem; height: 0.78rem; display: block; }
     .settings-note { color: var(--muted); font-size: 0.8rem; margin-top: 0.3rem; }
     .units-panel { min-width: 27rem; top: auto; bottom: calc(100% + 0.4rem); }
-    #download-panel { min-width: 17rem; }
-    #download-panel a { white-space: nowrap; }
+    #download-panel {
+      min-width: 17rem;
+      max-height: calc(100vh - 4.6rem);
+      overflow-y: auto;
+    }
+    #download-panel label { margin-top: 0.25rem; }
+    #download-panel input { margin: 0; accent-color: var(--accent); }
+    #download-panel a { padding: 0.1rem 0; }
     .units-title {
       font-variant: small-caps;
       letter-spacing: 0.08em;
@@ -537,13 +548,22 @@ header h1 a { color: var(--fg); }
       </svg>
     </button>
     <div class="popup-panel" id="download-panel" hidden>
-      <div class="settings-row">
-        <a href="data/book.txt" download="romance-of-the-three-kingdoms.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book.txt"></span>)</a>
-        <div class="settings-note">Main text only.</div>
+      <div class="settings-row" role="group" aria-label="TXT and EPUB downloads">
+        <div id="downloads-with-titles">
+          <a href="data/book.txt" download="romance-of-the-three-kingdoms.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book.txt"></span>)</a>
+          <a href="data/book.epub" download="romance-of-the-three-kingdoms.epub">E-book (.epub<span class="dl-size" data-size-of="data/book.epub"></span>)</a>
+        </div>
+        <div id="downloads-no-titles" hidden>
+          <a href="data/book-no-titles.txt" download="romance-of-the-three-kingdoms-no-titles.txt">Plain text (.txt<span class="dl-size" data-size-of="data/book-no-titles.txt"></span>)</a>
+          <a href="data/book-no-titles.epub" download="romance-of-the-three-kingdoms-no-titles.epub">E-book (.epub<span class="dl-size" data-size-of="data/book-no-titles.epub"></span>)</a>
+        </div>
+        <label>
+          <input type="checkbox" id="download-titles" checked>
+          Include chapter titles
+        </label>
       </div>
       <div class="settings-row">
         <a href="data/book.html" download="romance-of-the-three-kingdoms.html">Standalone page (.html<span class="dl-size" data-size-of="data/book.html"></span>)</a>
-        <div class="settings-note">Main text with annotations.</div>
       </div>
     </div>
   </div>
@@ -1011,6 +1031,18 @@ window.addEventListener('resize', positionExplanation);
 (() => {
   if (STANDALONE) {
     document.getElementById('downloads').style.display = 'none';
+  } else {
+    const titles = document.getElementById('download-titles');
+    const updateDownloads = () => {
+      document.getElementById('downloads-with-titles').hidden = !titles.checked;
+      document.getElementById('downloads-no-titles').hidden = titles.checked;
+    };
+    titles.checked = ls('downloadTitles') !== '0';
+    updateDownloads();
+    titles.addEventListener('change', () => {
+      updateDownloads();
+      lsSet('downloadTitles', titles.checked ? '1' : '0');
+    });
   }
 
   const wireCheckbox = (id, key, storageKey) => {
